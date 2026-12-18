@@ -32,3 +32,12 @@ ctx.isManager=()=>false;
 assert.equal(ctx.pricePanel(),'');
 assert.throws(price,/Kundenaufträge/);
 console.log('PASS order preview');
+
+ctx.isManager=()=>true;
+input.value='Kabel';
+const manual=form.querySelector;
+assert.throws(()=>ctx.previewOrderPrice(form,null,340),/bereits eingetragen/);
+form.querySelector=s=>s.includes('extra')?{value:''}:manual(s);
+assert.match(ctx.previewOrderPrice(form,null,340),/136,15/);
+input.value='KFZ-Pauschale';
+assert.throws(()=>ctx.previewOrderPrice(form,null,340),/bereits eingetragen/);

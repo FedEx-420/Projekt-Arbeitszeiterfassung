@@ -438,4 +438,6 @@ AUSFÜHRUNGSORT JE ARBEITSSCHEIN
 [x] v1030: Offene Juprowa-Arbeitsscheine im regulären Editor bearbeiten, mit verifizierten Großhändlerpositionen ergänzen und erst nach separater Bestätigung übertragen. Klarwerk übernimmt gespeicherte Nettopreise. Neuanlage, Anhänge und wiederholte Übergabe isoliert geprüft. Abnahme mit einem Live-Mandanten steht aus.
 
 [x] v1031: Kundenpreis im Arbeitsschein vor Rechnungsstellung aus Material, Arbeitszeit und KFZ-Kosten anzeigen. Rechentests bestanden.
-[ ] Mobile Sichtprüfung der Preisvorschau und Abgleich mit Klarwerk-Fahrten offen.
+[x] Mobile Sichtprüfung und isolierter Abgleich mit Klarwerk-Fahrten.
+[x] v1032 KFZ-Kosten aus Klarwerk direkt in die Kundenpreisvorschau übernehmen.
+[ ] Live-Abgleich im verknüpften Geschäftskonto ohne Testrechnung offen.

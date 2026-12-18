@@ -630,15 +630,16 @@
     if (!isManager() || order?.invoiced) return '';
     return `<details class="wide" data-price-panel style="padding:14px;border:1px solid #aacdc0;border-radius:12px">
       <summary style="cursor:pointer;font-weight:700">Kundenpreis vor Ort berechnen</summary>
-      <p>Nur Vorschau für diesen Schein. Keine Übernahme der Zusatzkosten in Klarwerk. Bereits erfasste Fahrten nicht erneut eingeben.</p>
+      <p>Klarwerk öffnet sich kurz und berechnet die Fahrten für diesen Schein. Bitte vorher im verknüpften Geschäftskonto anmelden. Nur Vorschau, keine Buchung.</p>
       <div class="entry-form">
-        <label>Zusätzliche KFZ-Kosten netto (€)<input data-extra-car inputmode="decimal" placeholder="0,00"></label>
+        <label>KFZ manuell statt Klarwerk · netto (€)<input data-extra-car inputmode="decimal" placeholder="0,00"></label>
         <label>MwSt. für die Vorschau<select data-preview-tax><option value="19">19 %</option><option value="0">0 %</option><option value="7">7 %</option></select></label>
-        <button class="primary wide" type="button" data-calculate-price>Preis berechnen</button>
+        <button class="primary wide" type="button" data-fleet-price>Preis mit KFZ aus Klarwerk</button>
+        <button class="secondary wide" type="button" data-calculate-price>Ohne Klarwerk berechnen</button>
       </div><div aria-live="polite" data-price-result></div></details>`;
   }
 
-  function previewOrderPrice(form) {
+  function previewOrderPrice(form,request=null,confirmed=0) {
     if (!isManager() || (form.elements.work_kind?.value || 'customer') !== 'customer')
       throw new Error('Nur für Kundenaufträge verfügbar.');
     const owner = form.querySelector('[data-team-times]')?.dataset.teamOwner ||
@@ -687,12 +688,22 @@
     const extra=form.querySelector('[data-extra-car]').value.trim()||'0';
     if (!/^\d{1,8}([.,]\d{1,2})?$/.test(extra)) throw new Error('KFZ-Kosten bitte z. B. als 25,50 eingeben.');
     const car=Math.round(Number(extra.replace(',','.'))*100);
-    const net=labor+parts+travel+car, percent=Number(form.querySelector('[data-preview-tax]').value);
+    if(request||confirmed){
+      if(car||travel) throw Error('KFZ-Kosten sind bereits eingetragen. Bitte ohne Klarwerk berechnen oder den KFZ-Eintrag entfernen.');
+      if(!customer_id) throw Error('Bitte einen mit Klarwerk verbundenen Kunden auswählen.');
+    }
+    if(request){
+      const visits=periods.map(p=>({date:p.work_date||form.elements.work_date?.value||state.date,
+        driver:p.employee_id,start:(p.start_time||form.elements.start?.value||'').slice(0,5)}));
+      Object.assign(request,{company,customerId:customer_id,orderId:form.hasAttribute('data-servicepad-import')?null:form.elements.id?.value||null,
+        periods:visits,location:readServiceLocation(form),stops:readWholesalerStops(form,'customer',visits.map(p=>p.date))});
+    }
+    const net=labor+parts+travel+car+confirmed, percent=Number(form.querySelector('[data-preview-tax]').value);
     if (!Number.isSafeInteger(net*100)) throw new Error('Betrag zu groß.');
     const tax=Math.round(net*percent/100);
     const euro=cents=>(cents/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
     const lines=[['Material',parts],['Arbeitszeit · '+hours.toLocaleString('de-DE')+' h',labor],
-      ['KFZ aus Positionen',travel],['KFZ zusätzlich',car],['Netto',net],['MwSt. '+percent+' %',tax]];
+      ...(confirmed?[['KFZ aus Klarwerk',confirmed]]:[['KFZ aus Positionen',travel],['KFZ manuell',car]]),['Netto',net],['MwSt. '+percent+' %',tax]];
     return `<h3 style="overflow-wrap:anywhere">${escape(name)}</h3>
       ${customer_id?'':'<p>Kunde nicht gefunden. Berechnung mit Standardsätzen.</p>'}
       ${lines.map(([title,value])=>`<div style="display:flex;flex-wrap:wrap;justify-content:space-between;padding:5px 0"><span>${title}</span><b>${euro(value)}</b></div>`).join('')}
@@ -700,11 +711,61 @@
       <small>Unverbindliche Vorschau vor Rechnungsstellung. Steuersatz und Fahrtkosten prüfen.</small>`;
   }
 
+  const pendingFleetQuotes=new WeakMap();
+  function requestFleetQuote(form,result) {
+    const channel='worktime-fleet-v1', origin='https://klarwerk-finanzen.fvaneikelen378403.chatgpt.site';
+    const actor=state.profile.id, company=businessId(), nonce=crypto.randomUUID();
+    function snapshot(){
+      const q={};
+      previewOrderPrice(form,q);
+      return JSON.stringify(q);
+    }
+    const initial=snapshot();
+    const popup=window.open(origin+'/app#arbeitsschein-kfz','_blank','popup,width=500,height=680');
+    if(!popup) throw Error('Bitte Pop-ups für die Arbeitszeiterfassung erlauben.');
+    result.textContent='Klarwerk prüft die Fahrten. Falls eine Anmeldung erscheint, danach den Abruf erneut starten.';
+    let sent=false;
+    const valid=()=>form.isConnected && state.profile?.id===actor && company===businessId() && isManager();
+    function stop(){
+      clearTimeout(timer);
+      window.removeEventListener('message',receive);
+      pendingFleetQuotes.delete(form);
+    }
+    function receive(event){
+      if(event.origin!==origin||event.source!==popup||event.data?.channel!==channel)return;
+      if(!valid())return stop();
+      try{
+        if(initial!==snapshot())throw Error('Angaben geändert. Bitte Kosten erneut abrufen.');
+        if(event.data.ready&&!sent){
+          sent=true;
+          popup.postMessage({...JSON.parse(initial),channel,nonce},origin);
+          return;
+        }
+        if(!sent||event.data.nonce!==nonce)return;
+        stop();
+        const cents=event.data.cents;
+        if(!Number.isSafeInteger(cents)||cents<=0)throw Error('Keine vollständigen KFZ-Kosten bestätigt. Bitte Kundenverknüpfung, Fahrzeuge und Fahrten in Klarwerk prüfen oder manuell rechnen.');
+        result.innerHTML=previewOrderPrice(form,null,cents);
+      }catch(error){stop();result.textContent=error.message;}
+    }
+    const timer=setTimeout(()=>{
+      stop();
+      if(valid())result.textContent='Keine Antwort. Bitte im verknüpften Klarwerk-Konto anmelden und erneut abrufen.';
+    },120000);
+    pendingFleetQuotes.set(form,stop);
+    window.addEventListener('message',receive);
+  }
+
   function handlePricePreview(event) {
     const form=event.target.closest?.('form[data-form="order"],form[data-form="order-edit"]');
     const result=form?.querySelector('[data-price-result]');
     if (!result) return;
-    if (event.type==='click' && event.target.closest('[data-calculate-price]')) {
+    if(event.type==='click'&&!event.target.closest('button'))return;
+    pendingFleetQuotes.get(form)?.();
+    if(event.type==='click'&&event.target.closest('[data-fleet-price]')){
+      try {requestFleetQuote(form,result);}
+      catch(error){result.textContent=error.message;}
+    } else if (event.type==='click' && event.target.closest('[data-calculate-price]')) {
       try { result.innerHTML=previewOrderPrice(form); }
       catch (error) { result.textContent=error.message; }
     } else if (event.type!=='click' || event.target.closest('button')) result.textContent='';

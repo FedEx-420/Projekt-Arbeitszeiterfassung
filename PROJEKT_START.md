@@ -500,3 +500,6 @@ Kundenarbeitsscheine erfassen je Großhändlerstopp Datum, Ankunftszeit und voll
 Offene Juprowa-Scheine verwenden den regulären Arbeitsscheineditor. Nach dem lokalen Speichern wird die Übertragung separat bestätigt. Vorhandene ServicePad-Scheine werden unter ihrer ursprünglichen ID aktualisiert. Für neue Scheine prüft der Dienst die Projektkennung im Mandanten und verhindert eine zweite Neuanlage nach einer unklaren Antwort. Mitarbeiter, Material, Preise und Anhänge werden aus der gespeicherten Fassung gelesen. Die bereits gespeicherte Unterschrift lässt sich als Originalbild in den Anlagen des ServicePad-Scheins nachvollziehen.
 
 Die Artikelwahl aus verbundenen EFG-/GC-Händlerzugängen prüft Bestellnummer, Einheit und Preis vor der Übernahme. Klarwerk liest den tatsächlich auf dem Arbeitsschein gespeicherten Nettopreis. Der Browser- und Schnittstellentest verwenden fiktive Aufträge und führen keine Testbuchungen in einem Live-Mandanten aus.
+
+## v1031 Kundenpreis vor Ort
+Geschäft und Admin können im offenen Arbeitsschein eine unverbindliche Vorschau berechnen. Zusätzliche KFZ-Kosten und Steuersatz gelten nur für die Vorschau. Kein automatischer Abruf aus Klarwerk. Test mit node tests/team/order-price.test.cjs. Mobile Sichtprüfung offen.

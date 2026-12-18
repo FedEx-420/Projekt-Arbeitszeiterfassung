@@ -503,3 +503,6 @@ Die Artikelwahl aus verbundenen EFG-/GC-Händlerzugängen prüft Bestellnummer, 
 
 ## v1031 Kundenpreis vor Ort
 Geschäft und Admin können im offenen Arbeitsschein eine unverbindliche Vorschau berechnen. Zusätzliche KFZ-Kosten und Steuersatz gelten nur für die Vorschau. Kein automatischer Abruf aus Klarwerk. Test mit node tests/team/order-price.test.cjs. Mobile Sichtprüfung offen.
+
+## v1032 KFZ aus Klarwerk
+Klarwerk v65 berechnet die Vorschau über die Fahrzeugabrechnung mit den aktuellen Einsatzdaten. Im selben Browser zuerst beim verknüpften Geschäftskonto anmelden. Einmaliger Fensterdialog, keine Speicherung des Betrags. Automatik und manuelle KFZ-Positionen schließen sich aus. Isolierte Browser-, Betrags- und Routentests bestanden. Live-Abgleich offen.
